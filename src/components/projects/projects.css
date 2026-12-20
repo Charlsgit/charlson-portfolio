@@ -1,0 +1,367 @@
+/* Projected documentation. The 3D panel behind it supplies the glass and the glow. */
+
+.document {
+  --ink: #f4fdff;
+  --ink-soft: #c3ecf5;
+  --line: rgb(125 232 255 / 0.45);
+  /* Matches BLEED in useCurvedLayout */
+  --bleed: 100px;
+  /* Height of the title bar, and of the matching bar of buttons */
+  --bar: 40px;
+
+  display: grid;
+  /* The buttons sit beside his head, as seen from the corner. Where the README reaches
+     down to it, useCurvedLayout cuts the text out around him. */
+  grid-template-rows: var(--bar) auto minmax(0, 1fr) auto var(--bar);
+  height: 100%;
+  color: var(--ink);
+  font-size: 22px;
+  line-height: 1.38;
+  text-align: left;
+}
+
+.word,
+[data-bend] {
+  display: inline-block;
+}
+
+div[data-bend] {
+  display: block;
+}
+
+.word {
+  max-width: 100%;
+}
+
+/* Backgrounds and rules extend past their element, then are cut to the curve */
+.plated,
+.rule {
+  position: relative;
+  isolation: isolate;
+}
+
+.plate {
+  position: absolute;
+  inset: calc(var(--bleed) * -1) 0;
+  z-index: -1;
+  background: rgb(1 24 32 / 0.62);
+}
+
+.rule {
+  height: 1.5px;
+}
+
+.rule .plate {
+  background: var(--line);
+}
+
+.document :focus-visible {
+  outline: 3px solid var(--cyan);
+  outline-offset: -3px;
+}
+
+.document button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px 24px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  background: rgb(79 216 255 / 0.08);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    background-color 0.2s;
+}
+
+.document button:hover:enabled {
+  border-color: var(--cyan);
+  background: rgb(79 216 255 / 0.18);
+}
+
+.document button:disabled {
+  color: var(--ink-soft);
+  background: none;
+  border-style: dashed;
+  cursor: default;
+}
+
+.document svg {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+}
+
+.document-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  position: relative;
+  z-index: 1;
+  padding: 6px 56px 4px;
+}
+
+.document-header h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.document-header p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 19px;
+}
+
+/* Title and source share a line: the screen is wide, not tall */
+.document-header > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 22px;
+}
+
+.document-header button {
+  box-sizing: border-box;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+}
+
+.document-actions button {
+  box-sizing: border-box;
+  gap: 8px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 6px;
+  font-size: 19px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* On upright screens the panel is seen on its own, with nobody in front of it */
+.is-narrow-display .document-actions {
+  grid-template-columns: 1fr 1fr;
+  padding: 0 56px;
+}
+
+.document-body {
+  /* Reaches behind header and footer, where the curve bends its edges */
+  margin: calc(var(--bleed) * -1) 0;
+  padding: calc(var(--bleed) + 12px) 56px calc(var(--bleed) + 34px);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(79 216 255 / 0.45) transparent;
+}
+
+/* Run Project dissolves the whole interface, with the panel under it. On the way back it
+   returns once the panel has formed again. */
+.document {
+  /* Visibility is inherited from the overlay: delaying it here would hide the README */
+  transition:
+    opacity 0.7s ease 3.3s,
+    filter 0.7s ease 3.3s;
+}
+
+/* Its empty frame would otherwise catch clicks meant for Vectoria's orb */
+.surface-overlay:has(.document.is-running) {
+  pointer-events: none;
+}
+
+.document.is-running {
+  opacity: 0;
+  filter: blur(6px);
+  visibility: hidden;
+  transition:
+    opacity 0.8s ease,
+    filter 0.8s ease,
+    visibility 0s linear 0.8s;
+}
+
+.document-actions {
+  display: grid;
+  grid-template-columns: repeat(2, 256px);
+  justify-content: end;
+  gap: 12px;
+  position: relative;
+  z-index: 1;
+  align-items: center;
+  /* Closer to the right-hand edge than the text, to stay clear of his headphones */
+  padding: 0 20px 0 56px;
+}
+
+.document-actions .is-primary {
+  border-color: #8beeff;
+  color: #03222b;
+  background: #8beeff;
+  font-weight: 500;
+}
+
+.document-actions .is-primary:hover:enabled {
+  background: #c2f6ff;
+}
+
+.document-actions .is-primary:focus-visible {
+  outline-color: var(--ink);
+}
+
+.workspace-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: -16px;
+}
+
+.workspace-bar .portfolio-back {
+  margin-left: 0;
+}
+
+/* Markdown */
+
+.markdown > :first-child {
+  margin-top: 0;
+}
+
+.markdown :is(h2, h3, h4, h5, h6) {
+  margin: 0.7em 0 0.25em;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.markdown h2 {
+  font-size: 26px;
+}
+
+.markdown h3 {
+  font-size: 24px;
+}
+
+.markdown :is(h4, h5, h6) {
+  font-size: 22px;
+}
+
+.markdown :is(p, blockquote, .plated, figure, ul, ol) {
+  margin: 0 0 10px;
+}
+
+.markdown :is(ul, ol) {
+  padding-left: 1.5em;
+}
+
+.markdown li {
+  margin-bottom: 6px;
+}
+
+.markdown li > :is(ul, ol) {
+  margin: 6px 0 0;
+}
+
+.markdown .is-task {
+  list-style: none;
+}
+
+.markdown .is-task input {
+  width: 0.9em;
+  height: 0.9em;
+  margin: 0 0.5em 0 -1.4em;
+}
+
+.markdown code {
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgb(79 216 255 / 0.13);
+  font-family: 'Ubuntu Mono', monospace;
+  font-size: 1.04em;
+}
+
+.markdown pre {
+  margin: 0;
+  padding: 22px 24px;
+  overflow-x: auto;
+  /* Tight enough for text diagrams to join up */
+  line-height: 1.25;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(79 216 255 / 0.45) transparent;
+}
+
+.markdown pre code {
+  padding: 0;
+  background: none;
+  font-size: 20px;
+}
+
+.markdown blockquote {
+  padding: 4px 0 4px 20px;
+  border-left: 3px solid var(--cyan);
+  color: var(--ink-soft);
+}
+
+.markdown blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown-table {
+  padding: 20px 10px;
+  overflow-x: auto;
+}
+
+.markdown table {
+  border-collapse: collapse;
+}
+
+.markdown :is(th, td) {
+  padding: 7px 14px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.markdown th {
+  color: #a8f1ff;
+  font-weight: 500;
+}
+
+.markdown .rule {
+  margin: 30px 0;
+}
+
+.markdown img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+
+.markdown a,
+.markdown-address {
+  color: #a8f1ff;
+}
+
+.markdown-address > span {
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.markdown .portfolio-missing {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: fit-content;
+  padding: 12px 18px;
+  border: 1px dashed rgb(127 196 230 / 0.45);
+  border-radius: 8px;
+  color: var(--ink-soft);
+}
+
+.markdown .portfolio-missing svg {
+  margin-top: 0.2em;
+}
+
+.markdown .portfolio-missing strong {
+  color: var(--ink);
+  font-weight: 500;
+}

@@ -1,0 +1,156 @@
+.wall-panel button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid rgb(255 205 148 / 0.3);
+  border-radius: 8px;
+  color: #f7ede0;
+  background: rgb(16 14 12 / 0.72);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    background-color 0.2s;
+}
+
+.wall-panel button:hover {
+  border-color: #ffcd94;
+  background: rgb(46 36 26 / 0.85);
+}
+
+.wall-panel button:focus-visible {
+  outline: 2px solid #ffcd94;
+  outline-offset: 2px;
+}
+
+.wall-panel svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.wall-panel .wall-close {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  padding: 11px;
+}
+
+.wall-label {
+  position: absolute;
+  top: 50%;
+  right: max(24px, 6vw);
+  box-sizing: border-box;
+  width: min(400px, 36vw);
+  max-height: calc(100% - 160px);
+  padding: 28px 30px;
+  overflow-y: auto;
+  border-radius: 10px;
+  color: #efe4d5;
+  background: rgb(20 17 14 / 0.97);
+  transform: translateY(-50%);
+  animation: wall-label-in 0.5s 0.35s ease-out both;
+}
+
+.wall-label h2 {
+  margin: 0 0 16px;
+  color: #fff6ea;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.wall-label p {
+  margin: 0 0 12px;
+}
+
+.wall-label .portfolio-missing {
+  display: flex;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px dashed rgb(255 205 148 / 0.45);
+  border-radius: 8px;
+}
+
+.wall-label .portfolio-missing svg {
+  margin-top: 2px;
+}
+
+.wall-label strong {
+  font-weight: 500;
+}
+
+.wall-label dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 18px;
+  margin: 18px 0;
+}
+
+.wall-label dt {
+  color: #c9b79f;
+}
+
+.wall-label dd {
+  margin: 0;
+}
+
+.wall-steps {
+  display: flex;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.wall-steps button {
+  flex: 1;
+  justify-content: center;
+  padding: 9px 12px;
+}
+
+.wall-index {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.wall-index:has(:focus-visible) {
+  opacity: 1;
+}
+
+.wall-index button {
+  padding: 8px 12px;
+  white-space: nowrap;
+}
+
+/* Upright windows: the frame sits above and its label below */
+@media (max-aspect-ratio: 1 / 1) {
+  .wall-label {
+    top: auto;
+    right: 16px;
+    bottom: 16px;
+    left: 16px;
+    width: auto;
+    max-height: 52%;
+    transform: none;
+  }
+}
+
+@keyframes wall-label-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wall-label {
+    animation: none;
+  }
+}

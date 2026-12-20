@@ -1,0 +1,197 @@
+/* Sized for a display 1440 pixels wide; SurfaceOverlay zooms it to the real size. */
+
+.sign-in {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 70px 40px 64px;
+  color: #f3fbff;
+  background-position: center;
+  background-size: 100% 100%;
+  text-align: center;
+}
+
+.sign-in p {
+  margin: 0;
+}
+
+.sign-in-clock {
+  animation: sign-in-arrive 0.9s ease-out both;
+}
+
+.sign-in-clock p {
+  font-size: 28px;
+  font-weight: 500;
+}
+
+.sign-in-clock time {
+  display: block;
+  font-size: 132px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+.sign-in-profile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: sign-in-arrive 0.9s 0.2s ease-out both;
+}
+
+.sign-in button {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sign-in button:focus-visible {
+  outline: 3px solid #c9f5ff;
+  outline-offset: 4px;
+}
+
+.sign-in-person {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 26px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+}
+
+.sign-in-person img {
+  width: 148px;
+  height: 148px;
+  margin-bottom: 22px;
+  border-radius: 20px;
+  object-fit: cover;
+}
+
+.sign-in-name {
+  font-size: 56px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+  transition: color 0.2s;
+}
+
+.sign-in-person:hover:enabled .sign-in-name {
+  color: #b8f1ff;
+}
+
+.sign-in .sign-in-continue {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 28px;
+  padding: 14px 34px;
+  border: 1px solid rgb(255 255 255 / 0.38);
+  border-radius: 30px;
+  background: rgb(8 38 58 / 0.72);
+  font-size: 24px;
+  font-weight: 500;
+  transition:
+    background-color 0.2s,
+    border-color 0.2s;
+}
+
+.sign-in .sign-in-continue:hover:enabled {
+  border-color: #fff;
+  background: rgb(17 74 104 / 0.85);
+}
+
+.sign-in-continue svg {
+  width: 24px;
+  height: 24px;
+}
+
+.sign-in-profile > .sign-in-status {
+  height: 0;
+  color: #fff;
+  font-size: 30px;
+  font-weight: 500;
+}
+
+/* Signing in: the clock and button clear, the profile comes forward, then all fades */
+
+.is-leaving .sign-in-clock {
+  animation: sign-in-clear 0.35s ease-in both;
+}
+
+.is-leaving .sign-in-profile {
+  animation: sign-in-forward 1.1s ease-in-out both;
+}
+
+.is-leaving .sign-in-continue {
+  visibility: hidden;
+}
+
+.is-leaving .sign-in-status {
+  translate: 0 -50px;
+}
+
+@keyframes sign-in-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+@keyframes sign-in-clear {
+  to {
+    opacity: 0;
+    transform: translateY(-24px);
+  }
+}
+
+@keyframes sign-in-forward {
+  55% {
+    opacity: 1;
+    transform: translateY(-120px) scale(1.06);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-120px) scale(1.12);
+  }
+}
+
+/* Upright screens */
+.is-narrow-display .sign-in {
+  padding: 22px 20px 20px;
+}
+
+.is-narrow-display .sign-in-clock p {
+  font-size: 18px;
+}
+
+.is-narrow-display .sign-in-clock time {
+  font-size: 56px;
+}
+
+.is-narrow-display .sign-in-person img {
+  width: 84px;
+  height: 84px;
+  margin-bottom: 10px;
+}
+
+.is-narrow-display .sign-in-name {
+  font-size: 34px;
+}
+
+.is-narrow-display .sign-in .sign-in-continue {
+  margin-top: 12px;
+  padding: 8px 24px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sign-in-clock,
+  .sign-in-profile,
+  .is-leaving .sign-in-clock,
+  .is-leaving .sign-in-profile {
+    animation: none;
+  }
+}
