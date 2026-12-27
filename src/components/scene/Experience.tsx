@@ -1,17 +1,29 @@
-import { PerformanceMonitor, Sparkles } from '@react-three/drei'
+import { Sparkles } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import { laptop } from '../../config/laptop'
 import { palette } from '../../config/theme'
 import { useJourney } from '../../experience/useJourney'
 import { displayRect, FIELD_OF_VIEW, panelRect } from '../../lib/framing'
 import { timeUniform } from '../../lib/materials'
 import { motionScale } from '../../lib/motion'
+import { isOrbFormed, subscribeOrbFormed } from '../../lib/orbActivity'
+import { vectoriaClient } from '../../lib/vectoriaConfig'
+import { beginOrbVisit, requestOrbActivation } from '../../lib/vectoriaInteraction'
 import { Portfolio } from '../portfolio/Portfolio'
 import { ShutdownScreen } from '../portfolio/ShutdownScreen'
 import { SignIn } from '../portfolio/SignIn'
 import { ProjectDocument } from '../projects/ProjectDocument'
 import { SurfaceOverlay } from '../ui/SurfaceOverlay'
+import { consoleVisible } from '../vectoria/consoleState'
+import { VectoriaConsole } from '../vectoria/VectoriaConsole'
 import { WallPanel } from '../wall/WallPanel'
 import { CameraRig } from './CameraRig'
 import { Character } from './Character'
@@ -23,35 +35,12 @@ import { ProjectHologram } from './ProjectHologram'
 import { VectoriaOrb } from './VectoriaOrb'
 import { WallOfFame } from './WallOfFame'
 
-const MIN_DPR = 0.7
-const MAX_DPR = Math.min(window.devicePixelRatio, 1.5)
-const START_DPR = Math.min(window.devicePixelRatio, 1)
-const DPR_STEP = 0.1
-
 /**
- * Trades resolution for frame rate. Each slowdown also lowers the ceiling, so the
- * resolution settles instead of bouncing around the limit of the GPU.
+ * One fixed render resolution for the whole visit: the one the scene opens at. It is
+ * never traded away for frame rate, since each such drop (a slow moment, a busy
+ * overlay, a tab switch) left the room softer for the rest of the visit.
  */
-function AdaptiveResolution({ onChange }: { onChange: (dpr: number) => void }) {
-  const state = useRef({ dpr: START_DPR, ceiling: MAX_DPR })
-
-  const apply = (dpr: number) => {
-    state.current.dpr = dpr
-    onChange(dpr)
-  }
-  return (
-    <PerformanceMonitor
-      onIncline={() =>
-        apply(Math.min(state.current.ceiling, state.current.dpr + DPR_STEP))
-      }
-      onDecline={() => {
-        const dpr = Math.max(MIN_DPR, state.current.dpr - DPR_STEP)
-        state.current.ceiling = dpr
-        apply(dpr)
-      }}
-    />
-  )
-}
+const RESOLUTION = Math.min(window.devicePixelRatio, 1)
 
 /**
  * Compiles every shader in parallel before the first frame. Left to the first frame,
@@ -94,7 +83,6 @@ interface ExperienceProps {
 }
 
 export default function Experience({ ready, onReady }: ExperienceProps) {
-  const [dpr, setDpr] = useState(START_DPR)
   const [compiled, setCompiled] = useState(false)
   const handleCompiled = useCallback(() => setCompiled(true), [])
   const {
@@ -112,6 +100,8 @@ export default function Experience({ ready, onReady }: ExperienceProps) {
     powerOff,
     signIn,
     achievement,
+    wallOpen,
+    wallAvailable,
     openWall,
     selectAchievement,
     closeWall,
@@ -119,6 +109,9 @@ export default function Experience({ ready, onReady }: ExperienceProps) {
   const inRoom = state === 'INTRO_STANDING' || state === 'WINDOW_IDLE'
   const [wallFocused, setWallFocused] = useState(false)
   const [laptopFocused, setLaptopFocused] = useState(false)
+  // The orb reports when it has formed; this re-renders only when that changes, never per frame
+  const orbFormed = useSyncExternalStore(subscribeOrbFormed, isOrbFormed)
+  const showConsole = consoleVisible(running, orbFormed, vectoriaClient !== null, wallOpen)
 
   // From the moment the camera heads for the laptop until it has fully moved away again,
   // the system pointer stays hidden. It returns with the hologram's text, or once the
@@ -130,11 +123,18 @@ export default function Experience({ ready, onReady }: ExperienceProps) {
     state === 'SHUTTING_DOWN' ||
     state === 'CLOSING_LAPTOP' ||
     (state === 'PROJECT_HOLOGRAM_ACTIVE' && !documentVisible)
+  // The wall can be visited from the laptop too; the room's own pointer is needed there
+  const laptopPointer = usingLaptop && !wallOpen
   useLayoutEffect(() => {
     const { classList } = document.documentElement
-    classList.toggle('is-using-laptop', usingLaptop)
+    classList.toggle('is-using-laptop', laptopPointer)
     return () => classList.remove('is-using-laptop')
-  }, [usingLaptop])
+  }, [laptopPointer])
+
+  // Each Run Project is a new visit to the orb: its first-click hint shows again
+  useEffect(() => {
+    if (running) beginOrbVisit()
+  }, [running])
 
   useEffect(() => {
     if (!documentVisible) return
@@ -152,14 +152,12 @@ export default function Experience({ ready, onReady }: ExperienceProps) {
   return (
     <>
       <Canvas
-        dpr={dpr}
+        dpr={RESOLUTION}
         shadows="percentage"
         frameloop={compiled ? 'always' : 'never'}
         camera={{ fov: FIELD_OF_VIEW, near: 0.1, far: 24, position: [1.4, 1.9, 3.3] }}
         gl={{ powerPreference: 'high-performance', stencil: false }}
       >
-        {/* Mounted once ready, so loading hitches are not measured */}
-        {ready && <AdaptiveResolution onChange={setDpr} />}
         <ShaderWarmup onDone={handleCompiled} />
         <SceneClock onReady={onReady} />
         <CameraRig started={ready} />
@@ -168,13 +166,15 @@ export default function Experience({ ready, onReady }: ExperienceProps) {
         <Environment />
         <Laptop
           state={state}
+          project={project?.id ?? null}
           highlighted={laptopFocused}
           onOpen={open}
         />
         <Character />
+        {/* Open to visits throughout, whatever he is doing; the visit carries on meanwhile */}
         <WallOfFame
-          available={inRoom}
-          open={state === 'WALL_OF_FAME'}
+          available={ready && wallAvailable}
+          open={wallOpen}
           highlighted={wallFocused}
           selected={achievement}
           onOpen={openWall}
@@ -182,7 +182,8 @@ export default function Experience({ ready, onReady }: ExperienceProps) {
         />
         <NeuralHologram />
         <ProjectHologram />
-        <VectoriaOrb onReturn={running ? toggleRun : undefined} />
+        {/* Clicking the formed orb starts Vectoria's interaction (see VectoriaConsole) */}
+        <VectoriaOrb onActivate={running ? requestOrbActivation : undefined} />
         <Sparkles
           count={48}
           size={1.6}
@@ -195,38 +196,43 @@ export default function Experience({ ready, onReady }: ExperienceProps) {
       </Canvas>
 
       {/* The laptop's keyboard and screen reader control; its focus lights the 3D cue */}
-      {ready && inRoom && (
-        <>
-          <button
-            type="button"
-            className="visually-hidden"
-            onFocus={() => setLaptopFocused(true)}
-            onBlur={() => setLaptopFocused(false)}
-            onClick={open}
-          >
-            Open the laptop
-          </button>
-          <button
-            type="button"
-            className="visually-hidden"
-            onFocus={() => setWallFocused(true)}
-            onBlur={() => setWallFocused(false)}
-            onClick={() => {
-              setWallFocused(false)
-              openWall()
-            }}
-          >
-            View the Wall of Fame
-          </button>
-        </>
+      {ready && inRoom && !wallOpen && (
+        <button
+          type="button"
+          className="visually-hidden"
+          onFocus={() => setLaptopFocused(true)}
+          onBlur={() => setLaptopFocused(false)}
+          onClick={open}
+        >
+          Open the laptop
+        </button>
       )}
-      {/* With the interface gone, keyboard and screen reader users return this way, or with Escape */}
-      {running && project && (
+      {ready && wallAvailable && (
+        <button
+          type="button"
+          className="visually-hidden"
+          onFocus={() => setWallFocused(true)}
+          onBlur={() => setWallFocused(false)}
+          onClick={() => {
+            setWallFocused(false)
+            openWall()
+          }}
+        >
+          View the Wall of Fame
+        </button>
+      )}
+      {/* With the interface gone, keyboard and screen reader users return this way, or with
+          Escape. Once Vectoria's console shows, its own visible Back to README button does. */}
+      {running && project && !showConsole && (
         <button type="button" className="visually-hidden" onClick={toggleRun}>
           {`Back to the ${project.title} README`}
         </button>
       )}
-      {state === 'WALL_OF_FAME' && (
+      {/* Vectoria's console, under the formed orb. Escape in its field only leaves the field;
+          the next Escape is the one above, back to the README, as is its Back to README
+          button. Leaving cancels its question, recording and speech. */}
+      {showConsole && vectoriaClient && <VectoriaConsole client={vectoriaClient} onExit={toggleRun} />}
+      {wallOpen && (
         <WallPanel selected={achievement} onSelect={selectAchievement} onClose={closeWall} />
       )}
 
@@ -239,7 +245,8 @@ export default function Experience({ ready, onReady }: ExperienceProps) {
           locate={displayRect}
           layoutWidth={{ wide: 1440, narrow: 640 }}
           radius={(laptop.display.radius / laptop.display.width) * 1440}
-          visible={state !== 'PROJECT_HOLOGRAM_ACTIVE'}
+          // Hidden while the camera is away at the Wall of Fame
+          visible={state !== 'PROJECT_HOLOGRAM_ACTIVE' && !wallOpen}
           aiCursor
         >
           {(narrow) =>
@@ -271,7 +278,6 @@ export default function Experience({ ready, onReady }: ExperienceProps) {
             <ProjectDocument
               project={project}
               onClose={() => closeProject(null)}
-              onOpenWorkspace={closeProject}
               running={running}
               onRun={project.hologramDemo ? toggleRun : undefined}
             />

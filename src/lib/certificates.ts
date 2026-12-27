@@ -17,7 +17,7 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, width: number) {
 
 /**
  * What hangs inside a frame: a card with the title, replaced by the certificate itself
- * once `loadImage` has fetched it. Nothing is downloaded before that.
+ * once `loadImage` has fetched it. Each image is fetched once; a failed one may be retried.
  */
 export function createCertificate({ title, isPlaceholder, image }: Achievement) {
   const paintCard = (ctx: CanvasRenderingContext2D) => {

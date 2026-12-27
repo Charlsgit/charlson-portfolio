@@ -5,8 +5,8 @@ import { palette } from '../../config/theme'
 import { stage } from '../../experience/stage'
 
 /**
- * Ceiling key light with real shadows. They are redrawn only while the character, chair
- * or laptop lid is moving, on every second frame, and kept the rest of the time.
+ * Ceiling key light with real shadows. They are redrawn only while the character, chair,
+ * cup or laptop lid is moving, on every second frame, and kept the rest of the time.
  */
 function KeyLight() {
   const light = useRef<THREE.DirectionalLight>(null)
@@ -15,9 +15,21 @@ function KeyLight() {
 
   useFrame(() => {
     if (!light.current) return
-    const { walk, sit, settle, scoot, hands, lid, type, stretch, walkBack } = stage
+    const { walk, sit, settle, scoot, hands, lid, type, stretch, walkBack, pickup, place, lampReach } =
+      stage
     const progress =
-      walk + sit + settle + scoot + hands + lid + type + stretch * 3 + walkBack * 7
+      walk +
+      sit +
+      settle +
+      scoot +
+      hands +
+      lid +
+      type +
+      stretch * 3 +
+      walkBack * 7 +
+      pickup * 3 +
+      place * 3 +
+      lampReach * 3
     const frame = frames.current++
     if (frame >= 3 && (progress === drawnAt.current || frame % 2)) return
     drawnAt.current = progress
@@ -29,7 +41,7 @@ function KeyLight() {
     <directionalLight
       ref={light}
       color="#dbe8ff"
-      intensity={2.3}
+      intensity={2.5}
       position={[-1.9, 4.2, 2.1]}
       castShadow
       shadow-mapSize={[1024, 1024]}
@@ -69,7 +81,7 @@ export function Lighting() {
       {/* Shelf strips warming the left side of the room */}
       <pointLight
         color={palette.warm}
-        intensity={1.5}
+        intensity={1.75}
         distance={3.4}
         decay={2}
         position={[-1.7, 1.95, -1.75]}

@@ -1,5 +1,12 @@
 import type { Repository } from '../config/projects'
 
+/**
+ * A repository's page on GitHub: the address given for it if there is one (for example a
+ * folder of it), otherwise its front page.
+ */
+export const repositoryUrl = ({ owner, name, url }: Repository) =>
+  url ?? `https://github.com/${owner}/${name}`
+
 /** Public files only: no token is used, so private repositories cannot be reached. */
 export const rawBase = ({ owner, name }: Repository) =>
   `https://raw.githubusercontent.com/${owner}/${name}/HEAD/`

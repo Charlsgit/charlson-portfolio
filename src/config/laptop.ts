@@ -15,7 +15,8 @@ export const laptop = {
 }
 
 const CLOSED = Math.PI / 2
-const OPEN = -0.26
+/** Open, the screen leans back a little past upright: within an easy reach of his chair. */
+const OPEN = -0.08
 
 /** Lid rotation about the hinge, from closed (0) to open (1). */
 export const lidAngle = (open: number) => THREE.MathUtils.lerp(CLOSED, OPEN, open)

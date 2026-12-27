@@ -7,6 +7,7 @@ import { chairPosition } from '../../lib/figure'
 import { glowTexture } from '../../lib/textures'
 import { Chair } from './Chair'
 import { CharacterModel } from './CharacterModel'
+import { Cup } from './Cup'
 import { ModelBoundary } from './ModelBoundary'
 import { PlaceholderCharacter } from './PlaceholderCharacter'
 
@@ -37,6 +38,8 @@ export function Character() {
         )}
       </group>
       {!url && <PlaceholderCharacter />}
+      {/* After the figure, so a cup in his hand follows it in the same frame */}
+      <Cup />
 
       {/* Soft contact shadow that follows the feet */}
       <mesh ref={contact} position-y={0.016} rotation-x={-Math.PI / 2} visible={!url}>

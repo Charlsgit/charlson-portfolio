@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useState } from 'react'
-import { actorPosition, stage } from '../../experience/stage'
+import { actorPosition, cupHold, orbPosition, stage } from '../../experience/stage'
 import { createFigure } from '../../lib/figure'
 import { createDenimMaterial } from '../../lib/denim'
 import { createRimMaterial, timeUniform } from '../../lib/materials'
@@ -33,9 +33,18 @@ const materials = {
 export function PlaceholderCharacter() {
   const [figure] = useState(() => createFigure(materials))
 
+  /*
+   * The figure is kept across hot updates, but the stage module's shared objects are not:
+   * they are passed to it and read from it here every frame, so the cup always follows
+   * the hand that holds it.
+   */
   useFrame(() => {
+    figure.orbPosition.copy(orbPosition)
     figure.update(stage, timeUniform.value)
     actorPosition.copy(figure.pelvis.position)
+    cupHold.held = figure.cupHold.held
+    cupHold.position.copy(figure.cupHold.position)
+    cupHold.quaternion.copy(figure.cupHold.quaternion)
   })
   // Fixed pose for the first frame, before the loop starts
   useEffect(() => figure.update(stage, 0), [figure])

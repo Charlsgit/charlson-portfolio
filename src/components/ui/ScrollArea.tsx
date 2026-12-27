@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ComponentProps, type PointerEvent } from 'react'
+import { prefersReducedMotion } from '../../lib/motion'
 
 /**
  * A scrolling area with a scrollbar of its own. Browsers always show the system pointer
@@ -48,13 +49,27 @@ export function ScrollArea({ className = '', children, ...props }: ComponentProp
   const onPointerUp = () => {
     drag.current = null
   }
+  /** A press in the track beside the thumb turns a page towards it, as native bars do. */
+  const onTrackDown = (event: PointerEvent<HTMLDivElement>) => {
+    const element = area.current
+    const thumb = bar.current
+    // Presses on the thumb itself start a drag instead
+    if (!element || !thumb || event.target !== event.currentTarget) return
+    event.preventDefault()
+    const { top, bottom } = thumb.getBoundingClientRect()
+    const direction = event.clientY < top ? -1 : event.clientY > bottom ? 1 : 0
+    element.scrollBy({
+      top: direction * element.clientHeight * 0.9,
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+    })
+  }
 
   return (
     <div className="scroll-area">
       <section ref={area} className={`scroll-area-content ${className}`} tabIndex={0} {...props}>
         {children}
       </section>
-      <div className="scroll-area-track" aria-hidden="true">
+      <div className="scroll-area-track" aria-hidden="true" onPointerDown={onTrackDown}>
         <div
           ref={bar}
           role="presentation"

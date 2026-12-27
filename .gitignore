@@ -42,3 +42,22 @@ $RECYCLE.BIN/
 coverage/
 *.tmp
 *.temp
+
+# Hosting platform local links (Vercel CLI)
+.vercel/
+
+# Private keys and credentials
+*.pem
+*.key
+id_rsa
+credentials.json
+secrets.json
+
+# Local assistant settings
+.claude/
+
+# Other build output
+build/
+
+# Duplicate of src/assets/documents/Resume.pdf kept locally; the site uses the one in src/assets
+/Yarasani Charlson Resume.pdf

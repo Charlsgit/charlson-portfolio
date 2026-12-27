@@ -16,8 +16,8 @@ export function Environment() {
         A tiny light studio rendered once into a reflection map. It gives metal, wood
         and plastic believable highlights for the price of one texture lookup.
       */}
-      <ImageBasedLight resolution={128} frames={1} environmentIntensity={0.55}>
-        <color attach="background" args={['#0c121d']} />
+      <ImageBasedLight resolution={128} frames={1} environmentIntensity={0.68}>
+        <color attach="background" args={['#111a28']} />
         {/* Window */}
         <Lightformer
           intensity={1.6}

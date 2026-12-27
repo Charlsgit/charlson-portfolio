@@ -1,12 +1,13 @@
 import { useCursor } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { laptop, lidAngle } from '../../config/laptop'
 import { palette } from '../../config/theme'
 import { stage } from '../../experience/stage'
 import type { JourneyState } from '../../experience/useJourney'
 import { createRoundedPlane, createSlab, merge, place } from '../../lib/geometry'
+import { createProjectsScreen } from '../../lib/laptopScreen'
 import { createRimMaterial, timeUniform } from '../../lib/materials'
 import { glowTexture, wallpaperTexture } from '../../lib/textures'
 
@@ -144,6 +145,8 @@ function ClickCue({ hovered }: { hovered: boolean }) {
 
 interface LaptopProps {
   state: JourneyState
+  /** The project open in the hologram, if any. */
+  project: string | null
   /** Keyboard focus is on the laptop's button, so it shows the same cue as a hover. */
   highlighted: boolean
   /** Starts the character's walk to the desk. */
@@ -154,8 +157,24 @@ interface LaptopProps {
  * The main interface: clicked to begin, then home to the portfolio. The live interface is
  * HTML laid over the display once the camera is in front of it; see SurfaceOverlay.
  */
-export function Laptop({ state, highlighted, onOpen }: LaptopProps) {
+export function Laptop({ state, project, highlighted, onOpen }: LaptopProps) {
   const lid = useRef<THREE.Group>(null)
+  /*
+   * While a project's hologram is open, the HTML interface is set aside (it lines up with
+   * the display only from in front of it), so the display itself shows the desktop open at
+   * Projects. The picture stays until the interface has faded back in over it on return,
+   * and is only made if a project is ever opened.
+   */
+  const [projectsScreen, setProjectsScreen] = useState<ReturnType<
+    typeof createProjectsScreen
+  > | null>(null)
+  const [onScreen, setOnScreen] = useState<string | null>(null)
+  const nextOnScreen = project ?? (state === 'PORTFOLIO_ACTIVE' ? onScreen : null)
+  if (nextOnScreen !== onScreen) setOnScreen(nextOnScreen)
+  if (onScreen && !projectsScreen) setProjectsScreen(createProjectsScreen())
+  useLayoutEffect(() => {
+    if (onScreen) projectsScreen?.show(onScreen)
+  }, [onScreen, projectsScreen])
   const halo = useRef<THREE.MeshBasicMaterial>(null)
   const display = useRef<THREE.MeshBasicMaterial>(null)
   const lift = useRef(0)
@@ -215,7 +234,11 @@ export function Laptop({ state, highlighted, onOpen }: LaptopProps) {
             <meshBasicMaterial color="#020203" />
           </mesh>
           <mesh geometry={screen} position-z={screenSize.depth}>
-            <meshBasicMaterial ref={display} map={wallpaperTexture} toneMapped={false} />
+            <meshBasicMaterial
+              ref={display}
+              map={onScreen && projectsScreen ? projectsScreen.texture : wallpaperTexture}
+              toneMapped={false}
+            />
           </mesh>
         </group>
         {/* Soft bloom around the display */}

@@ -31,7 +31,8 @@ export function Workspace({ project, kind, onBack, onOpenDocument }: WorkspacePr
           <h1>{title} repository</h1>
           {repository && (
             <p>
-              github.com/{repository.owner}/{repository.name}
+              {repository.url?.replace(/^https:\/\//, '') ??
+                `github.com/${repository.owner}/${repository.name}`}
             </p>
           )}
           <Missing>The repository browser is the next part of this build.</Missing>

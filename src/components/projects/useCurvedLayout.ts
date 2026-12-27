@@ -6,12 +6,15 @@ import { panelSurface, type PanelSurface } from '../../lib/framing'
  * and turned as a whole, with plain 2D transforms, so the text stays vector-sharp.
  * `[data-plate]` elements are backgrounds and rules, cut to the curve instead. Anything
  * level with the character's head is cut out around it, since he sits in front.
+ * Words inside `[data-flat]` are set straight instead, one level line at a time, at the
+ * middle of the height the curve covers along that line.
  */
 
 /** Room around a plate for its curved edges. Matches --bleed in projects.css. */
 const BLEED = 100
 const EDGE_POINTS = 24
 const HEAD_POINTS = 16
+const LINE_POINTS = 16
 
 interface Item {
   element: HTMLElement
@@ -21,6 +24,8 @@ interface Item {
   width: number
   height: number
   scrolls: boolean
+  /** Set straight with the rest of its line, not along the curve. */
+  flat: boolean
 }
 
 export function useCurvedLayout(root: RefObject<HTMLElement | null>) {
@@ -58,6 +63,7 @@ export function useCurvedLayout(root: RefObject<HTMLElement | null>) {
           width: box.width,
           height: box.height,
           scrolls,
+          flat: target.closest('[data-flat]') !== null,
         }
       }
       items = [...element.querySelectorAll<HTMLElement>('.word, [data-bend]')].map(locate)
@@ -106,11 +112,36 @@ export function useCurvedLayout(root: RefObject<HTMLElement | null>) {
       const limit = element.getBoundingClientRect().height
       const margin = 120 * scale
 
-      for (const { element, x, y, width, height, scrolls } of items) {
+      const lines = new Map<number, Item[]>()
+      for (const item of items) {
+        const { element, x, y, width, height, scrolls, flat } = item
         const top = y + (scrolls ? scrolled : 0)
         if (top + height < -margin || top > limit + margin) continue
+        if (flat) {
+          // Words of one line share their top edge
+          const key = Math.round(top)
+          const line = lines.get(key)
+          if (line) line.push(item)
+          else lines.set(key, [item])
+          continue
+        }
         const { shift, angle } = bend(x + width / 2, top + height / 2)
         element.style.transform = `translateY(${(shift / scale).toFixed(2)}px) rotate(${angle.toFixed(4)}rad)`
+      }
+      // A straight line midway between the highest and lowest the curve reaches beneath it
+      for (const [top, line] of lines) {
+        const start = Math.min(...line.map(({ x }) => x))
+        const end = Math.max(...line.map(({ x, width }) => x + width))
+        const middle = top + Math.max(...line.map(({ height }) => height)) / 2
+        let low = Infinity
+        let high = -Infinity
+        for (let i = 0; i <= LINE_POINTS; i++) {
+          const { shift } = bend(start + (i / LINE_POINTS) * (end - start), middle)
+          low = Math.min(low, shift)
+          high = Math.max(high, shift)
+        }
+        const transform = `translateY(${((low + high) / 2 / scale).toFixed(2)}px)`
+        for (const { element } of line) element.style.transform = transform
       }
       for (const { element, x, y, width, height, scrolls } of plates) {
         const top = y + (scrolls ? scrolled : 0)

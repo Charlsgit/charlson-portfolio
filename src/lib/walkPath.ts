@@ -40,6 +40,8 @@ interface WalkOptions {
   endYaw: number
   /** Steps taken on the spot, to turn from `startYaw` towards the route. */
   turnSteps: number
+  /** Steps taken on the spot after arriving, to turn from the route to `endYaw`. */
+  endTurnSteps?: number
 }
 
 /** Rolls the ankle over the ball of the foot or the heel, instead of through the floor. */
@@ -54,26 +56,35 @@ function rollFoot(foot: FootPose, pitch: number) {
 
 /**
  * Plans a walk. Progress along it is measured in metres of stepping: first the turn on
- * the spot, where the body stays in place, then the route itself.
+ * the spot, where the body stays in place, then the route itself, then any turn on the
+ * spot at the end.
  */
-export function createWalk({ route, startYaw, endYaw, turnSteps }: WalkOptions) {
+export function createWalk({ route, startYaw, endYaw: facing, turnSteps, endTurnSteps = 0 }: WalkOptions) {
   const curve = new THREE.CatmullRomCurve3(
     route.map(([x, z]) => new THREE.Vector3(x, 0, z)),
   )
   curve.arcLengthDivisions = 400
   const length = curve.getLength()
-  const walkSteps = Math.round(length / STRIDE)
+  const walkSteps = Math.max(1, Math.round(length / STRIDE))
   const step = length / walkSteps
-  const steps = turnSteps + walkSteps
+  const steps = turnSteps + walkSteps + endTurnSteps
   const turn = turnSteps * step
-  const total = turn + length
+  const arrived = turn + length
+  const total = arrived + endTurnSteps * step
   const seconds = total / SPEED + RAMP
 
-  /** Metres travelled along the route; setting off is spread over one step. */
+  /**
+   * Metres travelled along the route; setting off is spread over one step, and so is
+   * stopping when there is a turn on the spot to follow.
+   */
   const travelled = (progress: number) => {
     const into = progress - turn + step / 2
     if (into <= 0) return 0
-    return into < step ? (into * into) / (2 * step) : into - step / 2
+    const going = into < step ? (into * into) / (2 * step) : into - step / 2
+    if (!endTurnSteps) return going
+    const left = arrived + step / 2 - progress
+    if (left <= 0) return length
+    return left < step ? length - (left * left) / (2 * step) : going
   }
 
   // Route direction, unwrapped so that it never jumps by a full turn
@@ -86,32 +97,58 @@ export function createWalk({ route, startYaw, endYaw, turnSteps }: WalkOptions) 
     while (yaw > previous + Math.PI) yaw -= Math.PI * 2
     yaws.push(yaw)
   }
+  // The final direction, a whole number of turns from the route's own last heading, so a
+  // walk never spins round once more as it arrives
+  const endYaw = facing + Math.PI * 2 * Math.round((yaws[200] - facing) / (Math.PI * 2))
 
-  const yawAt = (progress: number) => {
+  /** The direction of the route itself at a point along the walk. */
+  const headingAt = (progress: number) => {
     const along = clamp(travelled(progress) / length, 0, 1) * 200
     const index = Math.min(Math.floor(along), 199)
-    const heading = lerp(yaws[index], yaws[index + 1], along - index)
+    return lerp(yaws[index], yaws[index + 1], along - index)
+  }
+
+  const yawAt = (progress: number) => {
+    const heading = headingAt(progress)
     // Raised to a power so that he reacts promptly
     const leaving = turnSteps
       ? Math.pow(smoothstep(progress, 0, turn + step * 0.5), 0.7)
       : 1
-    // The last strides turn to the final direction
-    const arriving = smoothstep(progress, total - 1.3 * step, total)
+    // The last strides turn to the final direction, or the steps on the spot after them
+    const arriving = endTurnSteps
+      ? smoothstep(progress, arrived, total)
+      : smoothstep(progress, total - 1.3 * step, total)
     return lerp(lerp(startYaw, heading, leaving), endYaw, arriving)
   }
 
   const pointAt = (progress: number, target: THREE.Vector3) =>
     curve.getPointAt(clamp(travelled(progress) / length, 0, 1), target)
 
+  /*
+   * Each foot lands half a stance to its own side of the way it is going: across the
+   * route while travelling along it, across the body while turning on the spot, and
+   * across the final direction for the closing step. Measured across the body alone, the
+   * feet would cross or splay wherever he faces a little away from where he walks.
+   */
+  const laneYaw = (at: number) => {
+    if (at >= total - 0.01) return endYaw
+    const along = travelled(at)
+    return along > 0 && along < length - 1e-6 ? headingAt(at) : yawAt(at)
+  }
+  /** Where a foot goes at a point along the walk: its own side of the way it is going. */
+  const laneAt = (side: -1 | 1, at: number, target: THREE.Vector3) => {
+    const yaw = laneYaw(at)
+    pointAt(at, target)
+    target.x += Math.cos(yaw) * side * HALF_STANCE
+    target.z -= Math.sin(yaw) * side * HALF_STANCE
+    target.y = ANKLE
+    return target
+  }
   const createPlants = (side: -1 | 1) => {
     const plants: Plant[] = []
     const add = (at: number, start: number, end: number) => {
-      const yaw = yawAt(at)
-      const position = pointAt(at, new THREE.Vector3())
-      position.x += Math.cos(yaw) * side * HALF_STANCE
-      position.z -= Math.sin(yaw) * side * HALF_STANCE
-      position.y = ANKLE
-      plants.push({ position, yaw: yaw - side * 0.1, at, start, end })
+      const position = laneAt(side, at, new THREE.Vector3())
+      plants.push({ position, yaw: laneYaw(at) - side * 0.1, at, start, end })
     }
     add(0, 0, 0)
     for (let k = side < 0 ? 1 : 2; k <= steps; k += 2) {
@@ -155,7 +192,10 @@ export function createWalk({ route, startYaw, endYaw, turnSteps }: WalkOptions) 
         /** Stepping speed, 0 to 1; also counts steps on the spot. */
         stepping: pace,
         /** Forward speed, 0 to 1. */
-        pace: pace * smoothstep(progress, turn - step / 2, turn + step / 2),
+        pace:
+          pace *
+          smoothstep(progress, turn - step / 2, turn + step / 2) *
+          (endTurnSteps ? 1 - smoothstep(progress, arrived - step / 2, arrived + step / 2) : 1),
         /** Stride phase: the left foot passes under the body at odd multiples of pi. */
         phase: (progress / step) * Math.PI,
       }
@@ -171,7 +211,8 @@ export function createWalk({ route, startYaw, endYaw, turnSteps }: WalkOptions) 
       if (next && progress > next.start) {
         const t = (progress - next.start) / (next.end - next.start)
         const ease = t * t * (3 - 2 * t)
-        foot.position.lerpVectors(current.position, next.position, ease)
+        // Along its own side of the route rather than straight across a bend of it
+        laneAt(side === 'left' ? -1 : 1, lerp(current.at, next.at, ease), foot.position)
         foot.position.y += Math.sin(Math.PI * t) * 0.045
         foot.yaw = lerp(current.yaw, next.yaw, ease)
         rollFoot(foot, lerp(heelLift(current, next.start), toeLift(next, next.end), ease))
@@ -204,8 +245,10 @@ export const walkToDesk = createWalk({
   ],
   // Facing the window and the city beyond it
   startYaw: 0,
+  // Turning to face the desk on the spot, his back to the chair, once there
   endYaw: DESK_YAW,
   turnSteps: 3,
+  endTurnSteps: 2,
 })
 
 /** Back the way he came, to the same spot and the same view of the city. */
@@ -222,6 +265,8 @@ export const walkToWindow = createWalk({
     [-0.18, -1.92],
   ],
   startYaw: DESK_YAW,
+  // Facing the window, as he set off from it, after turning to it on the spot
   endYaw: DESK_YAW,
   turnSteps: 2,
+  endTurnSteps: 2,
 })

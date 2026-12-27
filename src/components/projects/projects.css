@@ -12,7 +12,8 @@
   display: grid;
   /* The buttons sit beside his head, as seen from the corner. Where the README reaches
      down to it, useCurvedLayout cuts the text out around him. */
-  grid-template-rows: var(--bar) auto minmax(0, 1fr) auto var(--bar);
+  /* The title bar grows when a long title and its source need two lines */
+  grid-template-rows: minmax(var(--bar), auto) auto minmax(0, 1fr) auto var(--bar);
   height: 100%;
   color: var(--ink);
   font-size: 22px;
@@ -60,7 +61,8 @@ div[data-bend] {
   outline-offset: -3px;
 }
 
-.document button {
+/* The repository is a link, styled exactly as the buttons beside it */
+.document :is(button, .document-link) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -71,13 +73,14 @@ div[data-bend] {
   color: var(--ink);
   background: rgb(79 216 255 / 0.08);
   font: inherit;
+  text-decoration: none;
   cursor: pointer;
   transition:
     border-color 0.2s,
     background-color 0.2s;
 }
 
-.document button:hover:enabled {
+.document :is(button:hover:enabled, .document-link:hover) {
   border-color: var(--cyan);
   background: rgb(79 216 255 / 0.18);
 }
@@ -102,7 +105,8 @@ div[data-bend] {
   gap: 24px;
   position: relative;
   z-index: 1;
-  padding: 6px 56px 4px;
+  /* Room for the straight lines to stray from the curve of the glass, about 9px each way */
+  padding: 14px 56px 12px;
 }
 
 .document-header h1 {
@@ -118,12 +122,19 @@ div[data-bend] {
   font-size: 19px;
 }
 
-/* Title and source share a line: the screen is wide, not tall */
+/* Title above its source, set straight by useCurvedLayout. Seen from the corner, the glass
+   looks almost level only on its left side, so the lines are kept there. */
 .document-header > div {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 22px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: 580px;
+}
+
+/* Seen face on, the glass is level enough across its whole width */
+.is-narrow-display .document-header > div {
+  max-width: none;
 }
 
 .document-header button {
@@ -133,7 +144,7 @@ div[data-bend] {
   padding: 0;
 }
 
-.document-actions button {
+.document-actions :is(button, .document-link) {
   box-sizing: border-box;
   gap: 8px;
   height: 30px;
@@ -153,7 +164,7 @@ div[data-bend] {
 .document-body {
   /* Reaches behind header and footer, where the curve bends its edges */
   margin: calc(var(--bleed) * -1) 0;
-  padding: calc(var(--bleed) + 12px) 56px calc(var(--bleed) + 34px);
+  padding: calc(var(--bleed) + 20px) 56px calc(var(--bleed) + 34px);
   overflow: hidden auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -196,6 +207,11 @@ div[data-bend] {
   padding: 0 20px 0 56px;
 }
 
+/* A lone action takes the right-hand place, where Run Project sits beside it */
+.document-actions > :only-child {
+  grid-column: -2;
+}
+
 .document-actions .is-primary {
   border-color: #8beeff;
   color: #03222b;
@@ -203,7 +219,7 @@ div[data-bend] {
   font-weight: 500;
 }
 
-.document-actions .is-primary:hover:enabled {
+.document-actions :is(.is-primary:hover:enabled, a.is-primary:hover) {
   background: #c2f6ff;
 }
 
@@ -220,6 +236,53 @@ div[data-bend] {
 
 .workspace-bar .portfolio-back {
   margin-left: 0;
+}
+
+/* What the portfolio says about the project, above its README */
+
+.document-overview {
+  margin-bottom: 10px;
+}
+
+/* Capabilities of equal weight, side by side */
+.document-capabilities {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 40px;
+}
+
+.is-narrow-display .document-capabilities {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.document-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.markdown .document-steps li {
+  margin: 0;
+}
+
+.document-steps button {
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-size: 19px;
+  line-height: 1.2;
+}
+
+.document-steps button[aria-pressed='true'] {
+  border-color: #8beeff;
+  color: #03222b;
+  background: #8beeff;
+}
+
+.markdown .document-readme-heading {
+  margin-top: 1.4em;
 }
 
 /* Markdown */

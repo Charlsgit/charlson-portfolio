@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { createLoft, createTaperedTube, merge, place, wrinkle } from './geometry'
+import { createLoft, createTaperedTube, merge, place, wrinkle, type LoftRing } from './geometry'
 import { createRandom } from './random'
 
 const { smoothstep } = THREE.MathUtils
@@ -90,29 +90,192 @@ function skinLimb(
   return geometry
 }
 
+
+/** The hoodie's body, as rings up the torso; heights before LIFT. */
+const TORSO: LoftRing[] = [
+  { y: 0.47, rx: 0.16, rz: 0.12 },
+  { y: 0.56, rx: 0.176, rz: 0.13 },
+  { y: 0.7, rx: 0.168, rz: 0.12, z: 0.014 },
+  { y: 0.86, rx: 0.188, rz: 0.124, z: 0.01 },
+  { y: 0.96, rx: 0.2, rz: 0.118, z: -0.01 },
+  { y: 1.025, rx: 0.188, rz: 0.102, z: -0.03 },
+  { y: 1.08, rx: 0.132, rz: 0.084, z: -0.048 },
+  { y: 1.125, rx: 0.078, rz: 0.068, z: -0.062 },
+]
+
+// The same curves createLoft follows, so the pocket lies on the real surface
+const torsoShape = new THREE.CatmullRomCurve3(TORSO.map((r) => new THREE.Vector3(r.rx, r.y, r.rz)))
+const torsoSpine = new THREE.CatmullRomCurve3(TORSO.map((r) => new THREE.Vector3(0, r.y, r.z ?? 0)))
+
+/** Half-width, half-depth and centre of the torso at a height (before LIFT). */
+function torsoAt(y: number) {
+  let low = 0
+  let high = 1
+  for (let i = 0; i < 32; i++) {
+    const middle = (low + high) / 2
+    if (torsoShape.getPoint(middle).y < y) low = middle
+    else high = middle
+  }
+  const { x: rx, z: rz } = torsoShape.getPoint(low)
+  return { rx, rz, z: torsoSpine.getPoint(low).z }
+}
+
+/*
+ * The kangaroo pocket: one panel sewn to the belly along its bottom and both slanted
+ * sides, open along the top. It stands off the body most a little below the middle, lies
+ * flat into every sewn edge, and leaves a shallow lip at the top. Heights before LIFT.
+ */
+const POUCH = { bottom: 0.545, top: 0.745, bottomHalf: 0.135, topHalf: 0.085 }
+const POUCH_COLUMNS = 28
+const POUCH_ROWS = 16
+const POUCH_THICKNESS = 0.0025
+
+/** A point on the pocket: `across` from -1 to 1, `up` from its bottom seam to its top one. */
+function pouchPoint(across: number, up: number, extra = 0) {
+  const y = THREE.MathUtils.lerp(POUCH.bottom, POUCH.top, up)
+  const half = THREE.MathUtils.lerp(POUCH.bottomHalf, POUCH.topHalf, up)
+  const x = across * half
+  const { rx, rz, z: centre } = torsoAt(y)
+  const z = centre - rz * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2))
+  // Out from the surface along its normal
+  const normal = new THREE.Vector3(x / rx ** 2, 0, (z - centre) / rz ** 2).normalize()
+  return new THREE.Vector3(x, y, z).addScaledVector(normal, pouchAway(across, up) + extra)
+}
+
+/** The pocket front's deepest stand-off from the belly, before the seams' 4 mm. */
+const POUCH_DEPTH = 0.042
+
+/** How far the top's opening stands off the body at its middle, as part of POUCH_DEPTH. */
+const POUCH_LIP = 0.22
+
+/**
+ * How far the panel stands off the body. Fullest a little below the middle; easing
+ * smoothly into the sewn seams at the bottom and both sides rather than rising off them;
+ * rounded across. At the top it stays a little open in the middle, closing towards the
+ * corners, where the side seams hold it down.
+ */
+function pouchAway(across: number, up: number) {
+  const height = Math.max(
+    Math.sin(Math.PI * up ** 0.87) ** 1.2,
+    POUCH_LIP * THREE.MathUtils.smoothstep(up, 0.55, 1),
+  )
+  const width =
+    (0.6 + 0.4 * Math.cos((Math.PI / 2) * across) ** 1.5) *
+    (1 - THREE.MathUtils.smoothstep(Math.abs(across), 0.7, 1))
+  return 0.004 + POUCH_DEPTH * height * width
+}
+
+/**
+ * How far the inside of the panel reaches into the hoodie along its sewn edges, below
+ * the body's own wrinkled relief, so no sliver of light can show between them.
+ */
+const POUCH_SEWN_IN = 0.007
+function pouchSewn(across: number, up: number) {
+  return Math.max(
+    THREE.MathUtils.smoothstep(Math.abs(across), 0.82, 1),
+    1 - THREE.MathUtils.smoothstep(up, 0, 0.14),
+  )
+}
+
+/** The pocket panel as a thin closed shell, so it reads from inside the openings too. */
+function createPouchPanel() {
+  const outer: THREE.Vector3[] = []
+  const inner: THREE.Vector3[] = []
+  for (let j = 0; j <= POUCH_ROWS; j++) {
+    for (let i = 0; i <= POUCH_COLUMNS; i++) {
+      const across = (i / POUCH_COLUMNS) * 2 - 1
+      outer.push(pouchPoint(across, j / POUCH_ROWS))
+      const sewn = POUCH_SEWN_IN * pouchSewn(across, j / POUCH_ROWS)
+      inner.push(pouchPoint(across, j / POUCH_ROWS, -POUCH_THICKNESS - sewn))
+    }
+  }
+  const positions = [...outer, ...inner].flatMap((v) => [v.x, v.y, v.z])
+  const at = (i: number, j: number, inside = false) =>
+    j * (POUCH_COLUMNS + 1) + i + (inside ? outer.length : 0)
+  const indices: number[] = []
+  for (let j = 0; j < POUCH_ROWS; j++) {
+    for (let i = 0; i < POUCH_COLUMNS; i++) {
+      const [a, b, c, d] = [at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1)]
+      // The outer face looks away from the body (-z), the inner one towards it
+      indices.push(a, c, b, b, c, d)
+      const [e, f, g, h] = [at(i, j, true), at(i + 1, j, true), at(i, j + 1, true), at(i + 1, j + 1, true)]
+      indices.push(e, f, g, f, h, g)
+    }
+  }
+  // The cut edge all round, faced both ways
+  const rim: [number, number][] = []
+  for (let i = 0; i < POUCH_COLUMNS; i++) rim.push([i, 0])
+  for (let j = 0; j < POUCH_ROWS; j++) rim.push([POUCH_COLUMNS, j])
+  for (let i = POUCH_COLUMNS; i > 0; i--) rim.push([i, POUCH_ROWS])
+  for (let j = POUCH_ROWS; j > 0; j--) rim.push([0, j])
+  rim.forEach(([i, j], k) => {
+    const [ni, nj] = rim[(k + 1) % rim.length]
+    const [a, b, c, d] = [at(i, j), at(ni, nj), at(i, j, true), at(ni, nj, true)]
+    indices.push(a, b, c, b, d, c, a, c, b, b, c, d)
+  })
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.setIndex(indices)
+  geometry.computeVertexNormals()
+  return geometry
+}
+
+/** A seam or hem along the pocket, from one point of it to another. */
+function pouchSeam(
+  from: [across: number, up: number],
+  to: [across: number, up: number],
+  radius: number,
+) {
+  const points = Array.from({ length: 13 }, (_, k) => {
+    const t = k / 12
+    const across = THREE.MathUtils.lerp(from[0], to[0], t)
+    const up = THREE.MathUtils.lerp(from[1], to[1], t)
+    const p = pouchPoint(across, up, radius * 0.6)
+    return [p.x, p.y, p.z] as [number, number, number]
+  })
+  return createTaperedTube(points, [radius, radius], 36, 5)
+}
+
+/** The pocket with its hems, topstitching and a little slack in the cloth. */
+function createPouch() {
+  return wrinkle(
+    merge([
+      createPouchPanel(),
+      // Hems: sewn edges along the bottom and both sides; a rolled, slightly heavier edge
+      // round the opening at the top, where the cloth is folded back on itself
+      pouchSeam([-1, 0], [1, 0], 0.0026),
+      pouchSeam([-1, 1], [1, 1], 0.0032),
+      pouchSeam([-1, 0], [-1, 1], 0.0026),
+      pouchSeam([1, 0], [1, 1], 0.0026),
+      // Topstitching: a single row along the bottom, a double row along the top and down
+      // each side
+      pouchSeam([-0.94, 0.06], [0.94, 0.06], 0.0013),
+      pouchSeam([-0.93, 0.95], [0.93, 0.95], 0.0014),
+      pouchSeam([-0.9, 0.9], [0.9, 0.9], 0.0014),
+      pouchSeam([-0.95, 0.06], [-0.95, 0.94], 0.0014),
+      pouchSeam([0.95, 0.06], [0.95, 0.94], 0.0014),
+    ]),
+    0.0016,
+  )
+}
+
 export const hoodieGeometry = merge([
   // Body, flexing at the waist
   skin(
     place(
     wrinkle(
-        createLoft(
-          [
-            { y: 0.47, rx: 0.16, rz: 0.12 },
-            { y: 0.56, rx: 0.176, rz: 0.13 },
-            { y: 0.7, rx: 0.168, rz: 0.12, z: 0.014 },
-            { y: 0.86, rx: 0.188, rz: 0.124, z: 0.01 },
-            { y: 0.96, rx: 0.2, rz: 0.118, z: -0.01 },
-            { y: 1.025, rx: 0.188, rz: 0.102, z: -0.03 },
-            { y: 1.08, rx: 0.132, rz: 0.084, z: -0.048 },
-            { y: 1.125, rx: 0.078, rz: 0.068, z: -0.062 },
-          ],
-          44,
-          36,
-        ),
+        createLoft(TORSO, 44, 36),
         0.0035,
       ),
       { position: [0, LIFT, 0] },
     ),
+    'pelvis',
+    'chest',
+    (_, y) => smoothstep(y - LIFT, 0.62, 0.86),
+  ),
+  // Kangaroo pocket, moving with the belly it is sewn to
+  skin(
+    place(createPouch(), { position: [0, LIFT, 0] }),
     'pelvis',
     'chest',
     (_, y) => smoothstep(y - LIFT, 0.62, 0.86),
@@ -187,8 +350,13 @@ export const hoodieGeometry = merge([
   ),
 ])
 
-/** One hand, flat with the palm down and fingers towards -z; the wrist is the origin. */
-const createHand = (side: -1 | 1) => [
+/**
+ * One hand, flat with the palm down and fingers towards -z; the wrist is the origin.
+ * `gripping` gives the same hand closed round a mug handle: the same tubes, so the two
+ * can be blended vertex for vertex. The fingers curl under the handle's outer bar, which
+ * lies across the base of the fingers, and the thumb rests over the top of it.
+ */
+const createHand = (side: -1 | 1, gripping = false) => [
   place(new THREE.SphereGeometry(0.04, 12, 10), {
     position: [0, 0, -0.038],
     scale: [0.9, 0.42, 1.15],
@@ -196,11 +364,17 @@ const createHand = (side: -1 | 1) => [
   ...[0.005, 0, 0.004, 0.014].map((reach, finger) => {
     const x = side * (finger * 0.018 - 0.027)
     return createTaperedTube(
-      [
-        [x, 0.004, -0.063],
-        [x - side * 0.002, 0.008, -0.098 + reach],
-        [x - side * 0.004, -0.014, -0.126 + reach],
-      ],
+      gripping
+        ? [
+            [x, 0.004, -0.063],
+            [x - side * 0.002, -0.006, -0.085],
+            [x - side * 0.004, -0.04, -0.07],
+          ]
+        : [
+            [x, 0.004, -0.063],
+            [x - side * 0.002, 0.008, -0.098 + reach],
+            [x - side * 0.004, -0.014, -0.126 + reach],
+          ],
       [0.009, 0.0085, 0.0065],
       5,
       6,
@@ -208,46 +382,66 @@ const createHand = (side: -1 | 1) => [
   }),
   // Thumb, on the inner side
   createTaperedTube(
-    [
-      [side * -0.026, -0.002, -0.028],
-      [side * -0.046, -0.004, -0.056],
-      [side * -0.05, -0.01, -0.082],
-    ],
+    gripping
+      ? [
+          [side * -0.026, -0.002, -0.028],
+          [side * -0.042, -0.012, -0.046],
+          [side * -0.05, -0.022, -0.058],
+        ]
+      : [
+          [side * -0.026, -0.002, -0.028],
+          [side * -0.046, -0.004, -0.056],
+          [side * -0.05, -0.01, -0.082],
+        ],
     [0.012, 0.0095, 0.007],
     5,
     6,
   ),
 ]
 
-export const skinGeometry = merge([
-  skin(
-    createTaperedTube(
-      [
-        [0, 1.09 + LIFT, -0.052],
-        [0, 1.14 + LIFT, -0.07],
-        [0, 1.2 + LIFT, -0.1],
-      ],
-      [0.062, 0.056, 0.056],
-      6,
-      16,
+/** Where the mug handle's outer bar lies in the closed right hand, from the wrist (bone frame). */
+export const GRIP_BAR: [x: number, y: number, z: number] = [0, -0.058, 0.024]
+
+/** Neck and hands. With `rightGrip`, the right hand is closed round a mug handle. */
+const createSkin = (rightGrip: boolean) =>
+  merge([
+    skin(
+      createTaperedTube(
+        [
+          [0, 1.09 + LIFT, -0.052],
+          [0, 1.14 + LIFT, -0.07],
+          [0, 1.2 + LIFT, -0.1],
+        ],
+        [0.062, 0.056, 0.056],
+        6,
+        16,
+      ),
+      'chest',
+      'head',
+      (_, y) => smoothstep(y - LIFT, 1.11, 1.18),
     ),
-    'chest',
-    'head',
-    (_, y) => smoothstep(y - LIFT, 1.11, 1.18),
-  ),
-  ...SIDES.flatMap((side) =>
-    createHand(side).map((part) =>
-      skin(
-        // Hanging from the wrist, fingers down
-        place(part, {
-          position: [side * SHOULDER.x, WRIST_Y, SHOULDER.z],
-          rotation: [-Math.PI / 2, 0, 0],
-        }),
-        `${sideName(side)}Hand`,
+    ...SIDES.flatMap((side) =>
+      createHand(side, rightGrip && side > 0).map((part) =>
+        skin(
+          // Hanging from the wrist, fingers down
+          place(part, {
+            position: [side * SHOULDER.x, WRIST_Y, SHOULDER.z],
+            rotation: [-Math.PI / 2, 0, 0],
+          }),
+          `${sideName(side)}Hand`,
+        ),
       ),
     ),
-  ),
-])
+  ])
+
+/*
+ * The right hand's grip is a blend shape on the same mesh, not a joint: the figure turns it
+ * up while he holds the cup. Both shapes come from the same tubes, so they match point for point.
+ */
+export const skinGeometry = createSkin(false)
+const gripping = createSkin(true)
+skinGeometry.morphAttributes.position = [gripping.attributes.position]
+skinGeometry.morphAttributes.normal = [gripping.attributes.normal]
 
 /** A shoe with a flat sole; the ankle is above its heel. */
 function createShoe(side: -1 | 1) {

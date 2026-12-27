@@ -141,16 +141,28 @@ interface FrameProps {
   onSelect: () => void
 }
 
+/*
+ * How strongly a frame's contents carry the lamps' light: always, extra once the wall is
+ * visited, and extra while looked at. Real documents are lit well enough to read from the
+ * room, in a near-neutral light that keeps their own colours, and stop short of washing
+ * out their white paper. Title cards keep the original, dimmer and warmer setting.
+ */
+const CARD_LIGHT = { color: '#ffdcb0', base: 0.3, visited: 0.3, lit: 0 }
+const DOCUMENT_LIGHT = { color: '#fff3e6', base: 0.68, visited: 0.12, lit: 0.08 }
+
 function Frame({ index, open, selected, dimmed, onSelect }: FrameProps) {
   const [certificate] = useState(() => createCertificate(achievements[index]))
+  const light = achievements[index].image ? DOCUMENT_LIGHT : CARD_LIGHT
   const art = useRef<THREE.MeshStandardMaterial>(null)
   const glow = useRef<THREE.MeshBasicMaterial>(null)
   const [hovered, setHovered] = useState(false)
   useCursor(open && hovered)
   const { x, y } = places[index]
 
+  // Hung with the room, so the documents are on the wall from the first view. Visiting the
+  // wall asks again, which only fetches if an earlier attempt failed.
   useEffect(() => {
-    if (open) certificate.loadImage()
+    certificate.loadImage()
   }, [open, certificate])
 
   useFrame((_, delta) => {
@@ -160,7 +172,7 @@ function Frame({ index, open, selected, dimmed, onSelect }: FrameProps) {
     const tone = dimmed && !lit ? 0.35 : 1
     art.current.color.setScalar(damp(art.current.color.r, tone, 6, delta))
     // The lamps come up as the visitor approaches
-    const lamp = (0.24 + stage.gallery * 0.3) * tone
+    const lamp = (light.base + stage.gallery * light.visited + (lit ? light.lit : 0)) * tone
     art.current.emissiveIntensity = damp(art.current.emissiveIntensity, lamp, 6, delta)
     glow.current.opacity = damp(glow.current.opacity, lit ? 0.5 : 0, 7, delta)
   })
@@ -198,9 +210,9 @@ function Frame({ index, open, selected, dimmed, onSelect }: FrameProps) {
           ref={art}
           map={certificate.texture}
           roughness={0.6}
-          emissive="#ffdcb0"
+          emissive={light.color}
           emissiveMap={certificate.texture}
-          emissiveIntensity={0.24}
+          emissiveIntensity={light.base}
         />
       </mesh>
     </group>

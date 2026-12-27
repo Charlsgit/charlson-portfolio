@@ -3,18 +3,10 @@ import { useEffect, useState } from 'react'
 import { portfolio } from '../../config/portfolio'
 import { wallpaperImage } from '../../lib/textures'
 import './sign-in.css'
+import { useNow } from './useNow'
 
 /** Matches the length of the leaving animation in sign-in.css. */
 const LEAVE_MS = 1100
-
-function useNow() {
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 10_000)
-    return () => clearInterval(timer)
-  }, [])
-  return now
-}
 
 /**
  * The laptop's welcome screen. It is scenery: there is no account and no password, and

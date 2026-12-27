@@ -1,0 +1,443 @@
+/*
+ * Vectoria's console in the orb view. Where there is room (desktop and larger windows) it sits
+ * on the right of the window, clear of the orb and its hint (data-layout="beside": see
+ * consoleState.consoleLayout). Otherwise it stays below the orb, in
+ * the band at the bottom: the orb's lowest edge is never below 55% of the window's height at
+ * any aspect, so the console there never reaches it. Plain colours and a faint glow only: no
+ * backdrop-filter or blur, to keep modest GPUs smooth.
+ */
+
+.vectoria-console {
+  --ink: #f4fdff;
+  --ink-soft: #c3ecf5;
+  --line: rgb(125 232 255 / 0.45);
+
+  position: fixed;
+  /* Under the stage's veil (z-index 2), which must still cover it during cuts */
+  z-index: 1;
+  left: 54%;
+  bottom: max(16px, 5vh);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(560px, calc(100vw - 32px));
+  /* Never up into the orb, which ends 45% from the bottom */
+  max-height: 38vh;
+  max-height: 38dvh;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-sizing: border-box;
+  color: var(--ink);
+  background: rgb(1 24 32 / 0.78);
+  box-shadow: 0 0 24px rgb(79 216 255 / 0.12);
+  font-size: 15px;
+  line-height: 1.45;
+  transform: translateX(-50%);
+  animation: vectoria-console-in 0.45s ease-out both;
+}
+
+@keyframes vectoria-console-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+
+/* Desktop: on the right of the window, clear of the orb and its hint (see consoleLayout) */
+.vectoria-console[data-layout='beside'] {
+  left: var(--console-left);
+  top: var(--console-top);
+  bottom: auto;
+  width: var(--console-width);
+  max-height: var(--console-max-height);
+  padding: 12px 14px;
+  font-size: 14px;
+  transform: none;
+  animation-name: vectoria-console-beside-in;
+}
+
+@keyframes vectoria-console-beside-in {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+}
+
+/* The latest exchange; scrolls within the console when an answer is long */
+.vectoria-exchange {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.vectoria-exchange:empty {
+  display: none;
+}
+
+.vectoria-exchange p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.vectoria-question {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.vectoria-status {
+  color: var(--cyan);
+}
+
+.vectoria-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  color: #ffd2a8;
+}
+
+.vectoria-form {
+  display: flex;
+  gap: 8px;
+}
+
+.vectoria-input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  background: rgb(79 216 255 / 0.06);
+  /* 16px stops mobile browsers zooming into the field */
+  font: inherit;
+  font-size: 16px;
+}
+
+.vectoria-input::placeholder {
+  color: var(--ink-soft);
+  opacity: 0.7;
+}
+
+.vectoria-console button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 8px;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    background-color 0.2s;
+}
+
+.vectoria-console button svg {
+  width: 18px;
+  height: 18px;
+}
+
+.vectoria-send {
+  width: 44px;
+  border: 1px solid #8beeff;
+  color: #03222b;
+  background: #8beeff;
+}
+
+.vectoria-send:hover:enabled {
+  background: #c2f6ff;
+}
+
+.vectoria-retry {
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  background: rgb(79 216 255 / 0.08);
+  font-size: 14px;
+}
+
+.vectoria-retry:hover:enabled {
+  border-color: var(--cyan);
+  background: rgb(79 216 255 / 0.18);
+}
+
+.vectoria-console button:disabled {
+  color: var(--ink-soft);
+  background: none;
+  border-style: dashed;
+  border-color: var(--line);
+  cursor: default;
+}
+
+.vectoria-console :focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+.vectoria-input:focus-visible {
+  outline-offset: 0;
+}
+
+/* Voice: what was heard, live and final */
+.vectoria-said {
+  color: var(--cyan);
+}
+
+.vectoria-announced {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vectoria-announced:empty {
+  display: none;
+}
+
+/* Live caption while the visitor speaks: words still changing are dimmer */
+.vectoria-live {
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.vectoria-interim {
+  color: var(--ink-soft);
+  opacity: 0.7;
+}
+
+/* After speaking, until the Groq transcript replaces it */
+.vectoria-live.is-provisional {
+  color: var(--ink-soft);
+  font-style: italic;
+}
+
+/* A requested wait: one quiet line, never a panel or a countdown */
+.vectoria-notice {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+/* Controls: a small twin of the orb, typing, and the way back */
+.vectoria-controls {
+  display: flex;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.vectoria-console .vectoria-mic {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: var(--ink);
+  background: rgb(79 216 255 / 0.06);
+}
+
+.vectoria-console .vectoria-mic svg {
+  width: 15px;
+  height: 15px;
+}
+
+.vectoria-mic:hover:enabled {
+  border-color: var(--cyan);
+  background: rgb(79 216 255 / 0.18);
+}
+
+.vectoria-console .vectoria-mic.is-recording {
+  border-color: #8beeff;
+  color: #03222b;
+  background: #8beeff;
+  box-shadow: 0 0 12px rgb(79 216 255 / 0.45);
+}
+
+.vectoria-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--cyan);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.vectoria-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #8beeff;
+  box-shadow: 0 0 8px rgb(79 216 255 / 0.8);
+  animation: vectoria-dot-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes vectoria-dot-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* Typing and the way back: present, but quiet */
+.vectoria-console .vectoria-quiet-button {
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  color: var(--ink-soft);
+  background: none;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.vectoria-quiet-button:hover {
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+.vectoria-quiet-button[aria-expanded='true'] {
+  color: var(--ink);
+}
+
+.vectoria-console .vectoria-quiet-button svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* The way back sits at the end of the row */
+.vectoria-console .vectoria-exit {
+  margin-left: auto;
+}
+
+/* Small print: where a recording goes, and the full Vectoria */
+.vectoria-footer {
+  display: flex;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  align-items: baseline;
+  gap: 2px 14px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+/* Where a recording goes: a line of its own, above the link, readable but quiet */
+.vectoria-disclosure {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.vectoria-full {
+  color: var(--ink-soft);
+  opacity: 0.85;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.vectoria-full:hover {
+  color: var(--cyan);
+  opacity: 1;
+}
+
+.vectoria-full svg {
+  width: 11px;
+  height: 11px;
+  margin-left: 3px;
+  vertical-align: -1px;
+}
+
+/* Above the orb, drawn by the orb itself (VectoriaOrb, with drei's Html), until the first
+   click of each visit. Hung from the top of the orb's glass: centred over it, its bottom edge
+   16px above it (ORB_HINT_GAP), whatever the window's size. Two short lines at most
+   (ORB_HINT_HALF_HEIGHT), so the console's layout can keep clear of it. */
+.vectoria-orb-hint {
+  width: max-content;
+  max-width: 17em;
+  margin: 0;
+  padding: 5px 12px;
+  border: 1px solid rgb(125 232 255 / 0.4);
+  border-radius: 12px;
+  color: #f4fdff;
+  background: rgb(1 24 32 / 0.62);
+  box-shadow: 0 0 14px rgb(79 216 255 / 0.18);
+  font-size: 13px;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  text-align: center;
+  translate: -50% calc(-100% - 16px);
+  animation: vectoria-hint-in 0.6s ease-out both;
+}
+
+@keyframes vectoria-hint-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.vectoria-input:disabled {
+  opacity: 0.55;
+}
+
+/* Phones: the full width at the bottom, still below the orb */
+@media (max-width: 640px) {
+  .vectoria-console {
+    left: 50%;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    width: calc(100vw - 20px);
+    padding: 12px;
+    font-size: 14px;
+  }
+
+  .vectoria-orb-hint {
+    font-size: 12px;
+  }
+}
+
+/* Short landscape windows: keep the console compact so the orb stays clear */
+@media (max-height: 480px) {
+  .vectoria-console {
+    gap: 6px;
+    max-height: 40vh;
+    padding: 8px 10px;
+  }
+
+  .vectoria-question {
+    display: none;
+  }
+
+  .vectoria-footer {
+    font-size: 11px;
+    line-height: 1.25;
+  }
+
+  .vectoria-console .vectoria-mic,
+  .vectoria-console .vectoria-quiet-button {
+    height: 28px;
+  }
+
+  .vectoria-console .vectoria-mic {
+    width: 28px;
+  }
+
+  /* Icons only; the labels stay for screen readers */
+  .vectoria-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vectoria-console,
+  .vectoria-console[data-layout='beside'],
+  .vectoria-dot,
+  .vectoria-orb-hint {
+    animation: none;
+  }
+}
